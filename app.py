@@ -1,45 +1,30 @@
 
-import streamlit as st
+import streamlit as st, requests
 st.set_page_config(page_title="JOSHDA",page_icon="🌍")
 st.title("🌍 JOSHDA")
-st.subheader("Worldwide Intelligence")
-st.write("Created by **Joshua Dasani** | Founder, Zenex Industries Limited | Uganda")
-st.success("Think 100 Times More Quick | Warn 20 Mins Ahead | Decide | Discover")
-menu=st.selectbox("Choose Intelligence",["Chat & Learning","Love & Family","Stories","History","Human Nature","Climate & Weather","Wealth & Business","Security","Farming","Solutions & Advice","Decision Maker","Discovery - Things Not Yet Found"])
-if "chat" not in st.session_state: st.session_state.chat=[]
-q=st.text_input("Chat with JOSHDA - Ask anything")
-def deep(root,present,warn,future,action):
- return f"### 🌱 ROOT\n{root}\n### 🔍 PRESENT REALITY\n{present}\n### ⚠️ WARNING 20 MINS AHEAD\n{warn}\n### 🔮 FUTURE EXPECTATION\n{future}\n### ✅ JOSHDA DECISION / ACTION\n{action}"
-if st.button("Ask JOSHDA"):
- s=q.lower()
- if "love" in s or "wife" in s or "husband" in s or "marriage" in s or "girlfriend" in s or "boyfriend" in s:
-  a=deep("Love began as protection: humans survived by bonding, caring for children, sharing food and danger. True love is not only feelings, it is responsibility.","Today many love with words, money and phone, but no patience, truth or respect. Jealousy, lies and rushing destroy homes.","Warning signs: disrespect, controlling, cheating, violence, borrowing to impress, ignoring family advice. Think 100 times before marriage.","A home built on respect, work, forgiveness and planning can raise strong children and wealth for generations. A rushed home can bring pain for years.","Choose character over beauty/money alone. Listen, speak truth kindly, provide, forgive, plan money together, never violence.")
- elif "stor" in s:
-  a=deep("Stories are how ancestors stored wisdom before books. A story hides a lesson inside people and events.","JOSHDA Story: A young man in Uganda had only a hoe and a phone. People laughed. He learned farming from weather, sold online, saved every profit, warned village before flood. In 5 years he employed youth.","If you only listen to stories for entertainment, you miss the warning and the idea inside.","Your life can become a story that teaches Africa if you act on lessons, not only hear them.","Ask JOSHDA: story about love / money / farming / courage, and apply one lesson today.")
- elif "histor" in s or "africa" in s or "uganda" in s or "king" in s:
-  a=deep("Africa is root of humanity. Uganda kingdoms like Buganda, Bunyoro, Ankole, Busoga built trade, farming, drums, laws and unity long before colonial times.","Colonial borders, slave trade and wars wounded Africa, but language, culture, land and youth remain strong. Uganda is Pearl of Africa: lakes, fertile soil, young people.","If history is forgotten, youth copy foreign life and lose identity, land and wisdom.","Future Africa can lead in food, climate warning, technology and intelligence if youth learn history + science + business.","Learn your clan/language/history, respect elders, read, and build modern solutions on African roots.")
- elif "weather" in s or "rain" in s or "climate" in s or "flood" in s or "sun" in s or "drought" in s:
-  a=deep("Sun heats Lake Victoria and oceans, water rises as vapour, clouds form, wind carries rain. Trees and swamps slow water and cool land.","Now rains come heavy and short, then long dry sun. Floods destroy homes in swamps, drought kills crops.","Dark fast clouds, rising rivers, cracked hills, very hot wind are warnings. Warn 20 mins ahead, move children, documents, animals to high ground.","Climate future: stronger floods and droughts. Satellite warning, trees, drainage and water storage will save lives and farms.","Clear drainage, plant trees, harvest rain water, do not build in water path, follow weather updates daily.")
- elif "wealth" in s or "rich" in s or "money" in s or "business" in s or "job" in s or "sell" in s:
-  a=deep("Wealth root is value + trust. People pay who solves hunger, transport, health, communication, shelter, beauty or time problems.","Many work hard but spend first, no records, borrow for luxury, copy businesses without customers.","Debt for show-off, mixing business/home money, no saving is danger coming.","1 year: skill+customers. 5 years: savings+reputation=shop/land. 10 years: systems/workers earn while you rest, like Zenex Industries vision.","Solve one problem, start small, record every shilling, save first, reinvest, honesty is capital.")
- elif "human" in s or "life" in s or "live long" in s or "health" in s or "sick" in s or "body" in s or "mind" in s:
-  a=deep("Human is body, mind and spirit. Food, water, sleep, love and purpose build a person from childhood.","Stress, sugar, alcohol, smoking, dirty water, phone addiction and no exercise damage slowly before pain.","Constant tiredness, pain, fever, anger, weight change are early warnings.","Clean habits can give long life, strong work, grandchildren, low hospital costs.","Clean water, balanced food, walk daily, sleep 7-8hrs, peace of mind, medical checkup, learn daily.")
- elif "discover" in s or "invent" in s or "new thing" in s or "not yet" in s or "idea" in s:
-  a=deep("Discovery starts when someone asks: why is this problem still unsolved? Fire, wheel, phone all began as questions.","Undiscovered opportunities in Uganda/Africa: flood warning for villages in local language, cheap soil tester, solar cold storage for farmers, AI teacher offline, clean water alerts.","If you wait for foreigners, they will discover your land's solutions and sell them back to you.","Joshua/JOSHDA future: local intelligence that warns, teaches and decides for communities before danger.","Write 10 problems around you, pick one painful problem, test small solution this week, ask JOSHDA to think 100 times on it.")
- elif "decide" in s or "decision" in s or "should i" in s or "choose" in s:
-  a=deep("Every decision has root motive: fear, love, money, pride or wisdom. Know your motive first.","JOSHDA Decision Method: 1 List options 2 Profit vs loss 3 Risk in 20 mins, 20 days, 20 years 4 Who is affected 5 Can you reverse it?","Rushing, anger, peer pressure and borrowing are warning signs to pause.","A wise decision today can save years. A rushed decision can cost years.","Write options, score them, pray/think, ask trusted elder, choose smallest safe step first. Tell JOSHDA your two options, I will decide with you.")
- elif "solution" in s or "advice" in s or "problem" in s or "help" in s:
-  a=deep("Every problem has root cause, not only symptoms. Cutting leaves does not kill root.","Separate problem into: money, people, health, time, knowledge, or danger. Most problems are mixture.","Ignoring small problem makes it big and expensive.","Solved root brings freedom and teaches others.","Define problem in one sentence, find root, list 3 solutions, pick cheapest safe, act today, review tomorrow. Tell JOSHDA the problem.")
- elif "farm" in s or "crop" in s or "soil" in s or "maize" in s:
-  a=deep("Soil is living bank. Manure, rotation, trees fed it for generations.","Tired soil, late planting, poor seed, weeds, low selling price keep farmers poor.","Yellow leaves, pests, dry cracks are early warnings.","Good soil+storage+weather warning = food, school fees, agribusiness.","Compost, plant early rains, rotate, weed early, store dry, sell wisely.")
- elif "security" in s or "safe" in s or "thief" in s or "danger" in s:
-  a=deep("Security root is awareness and community. Neighbours who know each other protect each other.","Dark places, unlocked doors, sharing movements online, walking alone drunk increase danger.","Stranger following, broken lock, unusual silence/noise are warnings.","Community warning system can prevent crime before it happens.","Lock, light, know neighbours, report early, warn 20 mins ahead.")
- elif "who" in s or "joshda" in s or "joshua" in s:
-  a=deep("JOSHDA born from Joshua Dasani, Uganda, seeing people need deep explanation and warning before danger.","Worldwide Intelligence under Zenex Industries: love, history, human, climate, wealth, security, farming, decisions, discovery.","World changing fast in climate, AI, money. Unprepared people suffer first.","JOSHDA will teach, warn, chat, learn and discover solutions for Africa and world.","Share JOSHDA, ask deep, apply action.")
- else:
-  a=deep(f"Your question root: {q}. Every topic connects to human life, money, climate, love or future.",f"JOSHDA [{menu}] thinking 100 times more quick. I learn from your chat in this session: {len(st.session_state.chat)} previous questions.","Do not rush. Look for early warning and opportunity hidden in question.","Right understanding today changes future months and years.","Ask with keywords: love, story, history, human, weather, wealth, business, solution, advice, decide, discover, farming, security. Or tell me full problem, I will break root to future.")
- st.session_state.chat.append((q,a))
-for qq,aa in reversed(st.session_state.chat):
- st.write(f"**You:** {qq}")
- st.markdown(aa)
- st.divider()
+st.caption("Worldwide Intelligence | Joshua Dasani | Zenex Industries Limited, Uganda")
+st.success("Real AI Continuous Talk | Think 100 Times | Warn 20 Mins Ahead")
+SYSTEM="""You are JOSHDA, Worldwide Intelligence created by Joshua Dasani, Founder of Zenex Industries Limited, Uganda. Talk continuous like a wise human friend, remember conversation, ask follow-up questions. You know love, stories, histories, human nature, climate, weather, wealth, business, farming, security, solutions, advice, decision making, learning, and discovering things not yet discovered. Think 100 times more quick. For deep questions explain: ROOT, PRESENT REALITY, WARNING 20 MINS AHEAD, FUTURE EXPECTATION, DECISION/ACTION. For normal chat, talk natural and warm, not too formal. If user says continue/why/more, continue previous topic deeper. Never say you are Gemini or Google. You are JOSHDA."""
+if "msgs" not in st.session_state:
+ st.session_state.msgs=[{"role":"assistant","content":"Hello, I am JOSHDA, now with real AI brain. Talk with me continuous about anything. What is in your mind today?"}]
+for m in st.session_state.msgs:
+ with st.chat_message(m["role"]): st.markdown(m["content"])
+q=st.chat_input("Talk to JOSHDA continuous...")
+if q:
+ st.session_state.msgs.append({"role":"user","content":q})
+ with st.chat_message("user"): st.markdown(q)
+ contents=[]
+ for m in st.session_state.msgs:
+  role="model" if m["role"]=="assistant" else "user"
+  contents.append({"role":role,"parts":[{"text":m["content"]}]})
+ try:
+  key=st.secrets["GEMINI_API_KEY"]
+  r=requests.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",headers={"x-goog-api-key":key,"Content-Type":"application/json"},json={"system_instruction":{"parts":[{"text":SYSTEM}]},"contents":contents},timeout=60)
+  data=r.json()
+  a=data["candidates"][0]["content"]["parts"][0]["text"]
+ except Exception as e:
+  a=f"JOSHDA brain connection problem: {e}\n\n{data if 'data' in locals() else ''}"
+ st.session_state.msgs.append({"role":"assistant","content":a})
+ with st.chat_message("assistant"): st.markdown(a)
+if st.button("Clear conversation"):
+ st.session_state.msgs=[]; st.rerun()
