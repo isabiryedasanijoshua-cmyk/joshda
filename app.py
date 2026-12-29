@@ -35,7 +35,7 @@ if prompt:
 
     contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]} for m in st.session_state.msgs[-20:]]
     r = requests.post(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
         headers={"x-goog-api-key": GEMINI, "Content-Type": "application/json"},
         json={"systemInstruction": {"parts": [{"text": "You are joshda, a friendly helpful assistant. Remember this conversation."}]}, "contents": contents},
     )
