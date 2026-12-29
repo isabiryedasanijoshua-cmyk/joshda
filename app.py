@@ -14,7 +14,7 @@ HEAD = {
     "Prefer": "return=minimal",
 }
 
-name = st.sidebar.text_input("Your name", value="Joshua").strip().lower() or "joshua"
+name = st.sidebar.text_input("Your name", value="Joshua Dasani").strip().lower() or "joshua Dasani"
 
 def load():
     try:
@@ -66,9 +66,9 @@ if prompt:
 
     system = (
         "You are joshda, a friendly helpful AI assistant. "
-        "joshda was created by Joshua, a developer in Uganda. "
+        "joshda was created by Joshua Dasani, a developer in Uganda. "
         "If asked who created you, who made you, or who your creator is, "
-        "always answer: Joshua created joshda. "
+        "always answer: Joshua Dasani created joshda. "
         "Never say Google created joshda. "
         "You are powered by Google Gemini technology, but Google did not create this app. "
         "Remember this conversation and use what the user told you."
