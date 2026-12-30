@@ -11,7 +11,6 @@ GEMINI = st.secrets["GEMINI_API_KEY"]
 SB_URL = st.secrets["SUPABASE_URL"].rstrip("/")
 SB_KEY = st.secrets["SUPABASE_KEY"]
 HEAD = {"apikey": SB_KEY, "Authorization": f"Bearer {SB_KEY}", "Content-Type": "application/json", "Prefer": "return=minimal"}
-
 MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]
 
 SYSTEM = """
@@ -50,15 +49,12 @@ def save(role, content):
     except Exception:
         pass
 
-def clear_memory():
+if st.sidebar.button("🗑️ Clear my memory"):
     try:
         requests.delete(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{name}"}, timeout=15)
     except Exception:
         pass
     st.session_state.msgs = []
-
-if st.sidebar.button("🗑️ Clear my memory"):
-    clear_memory()
     st.rerun()
 
 if "loaded_for" not in st.session_state or st.session_state.loaded_for != name:
@@ -73,12 +69,7 @@ def ask_gemini(contents):
     for model in MODELS:
         for attempt in range(2):
             try:
-                r = requests.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                    headers={"x-goog-api-key": GEMINI, "Content-Type": "application/json"},
-                    json={"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": contents},
-                    timeout=60,
-                )
+                r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", headers={"x-goog-api-key": GEMINI, "Content-Type": "application/json"}, json={"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": contents}, timeout=60)
                 if r.ok:
                     return r.json()["candidates"][0]["content"]["parts"][0]["text"]
                 if r.status_code in (429, 500, 503):
