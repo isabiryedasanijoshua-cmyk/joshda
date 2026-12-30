@@ -2,7 +2,6 @@
 import streamlit as st
 import streamlit.components.v1 as components
 import requests, time, base64, hashlib, json
-
 st.set_page_config(page_title="joshda", page_icon="🤖", initial_sidebar_state="expanded")
 st.markdown("""
 <style>
@@ -16,7 +15,6 @@ h1{text-align:center;font-size:3rem!important;letter-spacing:2px}
 """, unsafe_allow_html=True)
 st.title("🤖 joshda")
 st.caption("✨ Created by Joshua Dasani • Voice • Images • Memory ✨")
-
 GEMINI = st.secrets["GEMINI_API_KEY"]
 SB_URL = st.secrets["SUPABASE_URL"].rstrip("/")
 SB_KEY = st.secrets["SUPABASE_KEY"]
@@ -38,95 +36,73 @@ THE CORES OF JOSHDA:
 8. Think 100 times above human, think deeply before answering.
 Reply in the user's language.
 """
-
 st.sidebar.markdown("### 🔐 Your Private Account")
-name = st.sidebar.text_input("Your name", placeholder="e.g. Mary").strip().lower()
+name = st.sidebar.text_input("Your name", placeholder="e.g. Dasani").strip().lower()
 pin = st.sidebar.text_input("Secret PIN (4+ numbers/letters)", type="password", placeholder="Only you know this")
 st.sidebar.caption("Same name + same PIN = your memory. Never share your PIN.")
 st.sidebar.markdown("**About**\njoshda was created by Joshua Dasani.")
-
 if not name or len(pin) < 4:
     st.info("🔐 Enter your name and a secret PIN of 4+ characters in the sidebar to open your private joshda. New person? Choose a PIN and remember it.")
     st.stop()
-
 user_key = hashlib.sha256((name + ":" + pin).encode()).hexdigest()[:40]
-
+keys = [user_key] + ([name] if name in ("dasani", "joshua") else [])
 def load():
-    try:
-        r = requests.get(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{user_key}", "order": "created_at.desc", "limit": 50}, timeout=15)
-        if r.ok:
-            return list(reversed(r.json())), ""
-        return [], f"Load error {r.status_code}: {r.text[:200]}"
-    except Exception as e:
-        return [], f"Load error: {e}"
-
+    rows_all, err = [], ""
+    for key in keys:
+        try:
+            r = requests.get(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{key}", "order": "created_at.asc", "limit": 200}, timeout=15)
+            if r.ok: rows_all += r.json()
+            else: err = f"Load error {r.status_code}: {r.text[:200]}"
+        except Exception as e: err = f"Load error: {e}"
+    seen, rows = set(), []
+    for x in sorted(rows_all, key=lambda z: z.get("created_at", "")):
+        k = (x.get("role"), x.get("content"), x.get("created_at"))
+        if k not in seen: seen.add(k); rows.append(x)
+    return rows[-100:], err
 def save(role, content):
-    try:
-        r = requests.post(f"{SB_URL}/rest/v1/chats", headers=HEAD, json={"user_key": user_key, "role": role, "content": content}, timeout=15)
-        if not r.ok:
-            st.error(f"Memory save error {r.status_code}: {r.text[:200]}")
-    except Exception as e:
-        st.error(f"Memory save error: {e}")
-
+    err = ""
+    for i in range(3):
+        try:
+            r = requests.post(f"{SB_URL}/rest/v1/chats", headers=HEAD, json={"user_key": user_key, "role": role, "content": content}, timeout=15)
+            if r.ok: return
+            err = f"{r.status_code}: {r.text[:200]}"
+        except Exception as e: err = str(e)
+        time.sleep(2)
+    st.error(f"Memory save error: {err}")
 if st.sidebar.button("🗑️ Clear my memory"):
-    try:
-        requests.delete(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{user_key}"}, timeout=15)
-    except Exception:
-        pass
-    st.session_state.msgs = []
-    st.session_state.loaded_for = None
-    st.rerun()
-
+    for key in keys:
+        try: requests.delete(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{key}"}, timeout=15)
+        except Exception: pass
+    st.session_state.msgs = []; st.session_state.loaded_for = None; st.rerun()
 if "loaded_for" not in st.session_state or st.session_state.loaded_for != user_key:
-    rows, err = load()
-    st.session_state.load_error = err
+    rows, err = load(); st.session_state.load_error = err
     st.session_state.msgs = [{"role": x["role"], "content": x["content"]} for x in rows if x.get("role") in ("user", "assistant") and x.get("content")]
-    st.session_state.loaded_for = user_key
-    st.session_state.created_image = None
-
-if st.session_state.get("load_error"):
-    st.sidebar.error(st.session_state.load_error)
-else:
-    st.sidebar.success(f"🧠 Private memory: {len(st.session_state.msgs)} chats")
-
+    st.session_state.loaded_for = user_key; st.session_state.created_image = None
+if st.session_state.get("load_error"): st.sidebar.error(st.session_state.load_error)
+else: st.sidebar.success(f"🧠 Private memory: {len(st.session_state.msgs)} chats")
 def ask_gemini(contents):
     for model in MODELS:
         for attempt in range(2):
             try:
-                r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                    headers={"x-goog-api-key": GEMINI, "Content-Type": "application/json"},
-                    json={"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": contents}, timeout=90)
-                if r.ok:
-                    return r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                if r.status_code in (429, 500, 503):
-                    time.sleep(2); continue
+                r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", headers={"x-goog-api-key": GEMINI, "Content-Type": "application/json"}, json={"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": contents}, timeout=90)
+                if r.ok: return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                if r.status_code in (429, 500, 503): time.sleep(2); continue
                 break
-            except Exception:
-                time.sleep(2)
+            except Exception: time.sleep(2)
     return None
-
 for m in st.session_state.msgs:
-    with st.chat_message(m["role"]):
-        st.write(m["content"])
-
+    with st.chat_message(m["role"]): st.write(m["content"])
 if st.session_state.msgs and st.session_state.msgs[-1]["role"] == "assistant":
     txt = json.dumps(st.session_state.msgs[-1]["content"][:900])
-    components.html(f"""
-    <button onclick="speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance({txt}))"
-    style="background:#fff;color:#000;border:none;border-radius:20px;padding:10px 22px;font-weight:bold;cursor:pointer">🔊 Listen to joshda</button>
-    """, height=50)
-
+    components.html(f"""<button onclick="speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance({txt}))" style="background:#fff;color:#000;border:none;border-radius:20px;padding:10px 22px;font-weight:bold;cursor:pointer">🔊 Listen to joshda</button>""", height=50)
 st.markdown("### 🎙️ Voice or 🖼️ Image")
 audio = st.audio_input("Record your voice")
 image_file = st.file_uploader("Send an image to joshda", type=["png", "jpg", "jpeg", "webp"])
-if image_file:
-    st.image(image_file, caption="Your image", width=280)
-
+if image_file: st.image(image_file, caption="Your image", width=280)
 st.markdown("### 🎨 Create HD Image / Design")
 design = st.selectbox("Design type", ["Poster", "Logo", "T-shirt design", "Business card", "Banner", "Flyer", "Sticker", "Book cover", "Photo / Picture", "Invitation card"])
 shape = st.selectbox("Shape", ["3:4", "1:1", "9:16", "16:9", "4:3"])
 img_prompt = st.text_input("Describe your design", placeholder="e.g. orange robot king, blue background, no text")
-
 def make_image(text):
     import urllib.parse, random, io
     sizes = {"3:4": (768, 1024), "1:1": (1024, 1024), "9:16": (576, 1024), "16:9": (1024, 576), "4:3": (1024, 768)}
@@ -137,86 +113,48 @@ def make_image(text):
         r = requests.get(url, params={"width": w, "height": h, "seed": random.randint(1, 999999), "nologo": "true"}, headers={"User-Agent": "Mozilla/5.0"}, timeout=180)
         if r.ok and r.headers.get("content-type", "").startswith("image"):
             from PIL import Image
-            im = Image.open(io.BytesIO(r.content)).convert("RGB")
-            im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
-            out = io.BytesIO()
-            im.save(out, "PNG")
-            return out.getvalue(), ""
+            im = Image.open(io.BytesIO(r.content)).convert("RGB"); im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
+            out = io.BytesIO(); im.save(out, "PNG"); return out.getvalue(), ""
         return None, f"Image engine busy ({r.status_code}). Wait 1 minute and try again."
-    except Exception as e:
-        return None, f"Image error: {e}. Try again."
-
+    except Exception as e: return None, f"Image error: {e}. Try again."
 if st.button("✨ Create HD Design"):
     if img_prompt.strip():
         full = f"High quality sharp printable {design}, professional, clean layout. {img_prompt}"
-        with st.spinner("🎨 joshda is designing in HD..."):
-            img_bytes, err = make_image(full)
+        with st.spinner("🎨 joshda is designing in HD..."): img_bytes, err = make_image(full)
         if img_bytes:
-            st.session_state.created_image = img_bytes
-            save("user", f"Create {design}: {img_prompt}")
-            save("assistant", f"I created a HD {design} design for you: {img_prompt}")
-        else:
-            st.error(err)
-    else:
-        st.warning("Write what design you want first.")
-
+            st.session_state.created_image = img_bytes; save("user", f"Create {design}: {img_prompt}"); save("assistant", f"I created a HD {design} design for you: {img_prompt}")
+        else: st.error(err)
+    else: st.warning("Write what design you want first.")
 if st.session_state.get("created_image"):
     st.image(st.session_state.created_image, caption="Your HD design by joshda", use_container_width=True)
     st.download_button("⬇️ Download HD PNG (printable)", st.session_state.created_image, "joshda-design.png", "image/png")
     try:
-        from PIL import Image
-        import io
-        im = Image.open(io.BytesIO(st.session_state.created_image)).convert("RGB")
-        pdf = io.BytesIO()
-        im.save(pdf, "PDF", resolution=300.0)
+        from PIL import Image; import io
+        im = Image.open(io.BytesIO(st.session_state.created_image)).convert("RGB"); pdf = io.BytesIO(); im.save(pdf, "PDF", resolution=300.0)
         st.download_button("🖨️ Download Printable PDF", pdf.getvalue(), "joshda-design.pdf", "application/pdf")
-    except Exception:
-        pass
-
+    except Exception: pass
 if st.session_state.msgs and st.session_state.msgs[-1]["role"] == "assistant":
-    doc = st.session_state.msgs[-1]["content"]
-    st.markdown("### 📄 Make Document")
+    doc = st.session_state.msgs[-1]["content"]; st.markdown("### 📄 Make Document")
     st.download_button("⬇️ Download Document (.doc)", f"<html><body><h1>joshda Document</h1><p>{doc.replace(chr(10), '<br>')}</p><p><i>Created by joshda, created by Joshua Dasani</i></p></body></html>", "joshda-document.doc", "application/msword")
     st.download_button("⬇️ Download Text (.txt)", doc, "joshda-document.txt", "text/plain")
-
-prompt = st.chat_input("Message joshda...")
-media_part = None
-media_label = ""
-
+prompt = st.chat_input("Message joshda..."); media_part = None; media_label = ""
 if audio and not prompt:
-    data = audio.getvalue()
-    h = hashlib.md5(data).hexdigest()
+    data = audio.getvalue(); h = hashlib.md5(data).hexdigest()
     if st.session_state.get("last_audio") != h:
         st.session_state.last_audio = h
         with st.spinner("🎙️ joshda is listening..."):
-            heard = ask_gemini([{"role": "user", "parts": [
-                {"text": "Transcribe this voice message exactly. Reply with only the words spoken."},
-                {"inlineData": {"mimeType": "audio/wav", "data": base64.b64encode(data).decode()}}
-            ]}])
-        if heard:
-            prompt = heard.strip()
-
+            heard = ask_gemini([{"role": "user", "parts": [{"text": "Transcribe this voice message exactly. Reply with only the words spoken."}, {"inlineData": {"mimeType": "audio/wav", "data": base64.b64encode(data).decode()}}]}])
+        if heard: prompt = heard.strip()
 if image_file and st.button("🖼️ Send image to joshda"):
     prompt = prompt or "Describe this image and tell me what you see."
-    media_part = {"inlineData": {"mimeType": image_file.type, "data": base64.b64encode(image_file.getvalue()).decode()}}
-    media_label = " 🖼️ [image]"
-
+    media_part = {"inlineData": {"mimeType": image_file.type, "data": base64.b64encode(image_file.getvalue()).decode()}}; media_label = " 🖼️ [image]"
 if prompt:
-    shown = prompt + media_label
-    st.session_state.msgs.append({"role": "user", "content": shown})
-    save("user", shown)
-    with st.chat_message("user"):
-        st.write(shown)
+    shown = prompt + media_label; st.session_state.msgs.append({"role": "user", "content": shown}); save("user", shown)
+    with st.chat_message("user"): st.write(shown)
     contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]} for m in st.session_state.msgs[-20:]]
-    if media_part:
-        contents[-1]["parts"] = [{"text": prompt}, media_part]
+    if media_part: contents[-1]["parts"] = [{"text": prompt}, media_part]
     with st.chat_message("assistant"):
-        with st.spinner("joshda is thinking..."):
-            reply = ask_gemini(contents)
+        with st.spinner("joshda is thinking..."): reply = ask_gemini(contents)
         if reply:
-            st.write(reply)
-            st.session_state.msgs.append({"role": "assistant", "content": reply})
-            save("assistant", reply)
-            st.rerun()
-        else:
-            st.warning("Sorry, all joshda servers are busy. Try again in 1 minute.")
+            st.write(reply); st.session_state.msgs.append({"role": "assistant", "content": reply}); save("assistant", reply); st.rerun()
+        else: st.warning("Sorry, all joshda servers are busy. Try again in 1 minute.")
