@@ -116,7 +116,69 @@ audio = st.audio_input("Record your voice")
 image_file = st.file_uploader("Send an image to joshda", type=["png", "jpg", "jpeg", "webp"])
 if image_file:
     st.image(image_file, caption="Your image", width=280)
+# 🎨 HD IMAGE + DESIGN STUDIO
+st.markdown("### 🎨 Create HD Image / Design")
+design = st.selectbox("Design type", ["Poster", "Logo", "T-shirt design", "Business card", "Banner", "Flyer", "Sticker", "Book cover", "Photo / Picture", "Invitation card"])
+shape = st.selectbox("Shape", ["3:4", "1:1", "9:16", "16:9", "4:3"])
+img_prompt = st.text_input("Describe your design", placeholder="e.g. black and white poster for Joshua barber shop, bold text JOSHUA CUTS")
 
+def make_image(text):
+    models = ["gemini-3.1-flash-image", "gemini-2.5-flash-image", "gemini-3-pro-image"]
+    err = ""
+    for model in models:
+        try:
+            body = {
+                "contents": [{"role": "user", "parts": [{"text": text}]}],
+                "generationConfig": {"responseModalities": ["TEXT", "IMAGE"], "imageConfig": {"aspectRatio": shape, "imageSize": "2K"}}
+            }
+            if model == "gemini-2.5-flash-image":
+                body["generationConfig"]["imageConfig"] = {"aspectRatio": shape}
+            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": GEMINI, "Content-Type": "application/json"}, json=body, timeout=120)
+            if r.ok:
+                for part in r.json()["candidates"][0]["content"]["parts"]:
+                    if "inlineData" in part:
+                        return base64.b64decode(part["inlineData"]["data"]), ""
+                err = "No image returned"
+            else:
+                err = f"{model} error {r.status_code}: {r.text[:250]}"
+        except Exception as e:
+            err = str(e)
+    return None, err
+
+if st.button("✨ Create HD Design"):
+    if img_prompt.strip():
+        full = f"Create a high quality, sharp, printable {design} design, HD, professional, clean layout, correct readable text. {img_prompt}"
+        with st.spinner("🎨 joshda is designing in HD..."):
+            img_bytes, err = make_image(full)
+        if img_bytes:
+            st.session_state.created_image = img_bytes
+            save("user", f"Create {design}: {img_prompt}")
+            save("assistant", f"I created a HD {design} design for you: {img_prompt}")
+        else:
+            st.error(err)
+    else:
+        st.warning("Write what design you want first.")
+
+if st.session_state.get("created_image"):
+    st.image(st.session_state.created_image, caption="Your HD design by joshda", use_container_width=True)
+    st.download_button("⬇️ Download HD PNG (printable)", st.session_state.created_image, "joshda-design.png", "image/png")
+    try:
+        from PIL import Image
+        import io
+        im = Image.open(io.BytesIO(st.session_state.created_image)).convert("RGB")
+        pdf = io.BytesIO()
+        im.save(pdf, "PDF", resolution=300.0)
+        st.download_button("🖨️ Download Printable PDF", pdf.getvalue(), "joshda-design.pdf", "application/pdf")
+    except Exception:
+        pass
+
+# 📄 DOCUMENTS from last joshda reply
+if st.session_state.msgs and st.session_state.msgs[-1]["role"] == "assistant":
+    doc = st.session_state.msgs[-1]["content"]
+    st.markdown("### 📄 Make Document")
+    st.download_button("⬇️ Download Document (.doc)", f"<html><body><h1>joshda Document</h1><p>{doc.replace(chr(10), '<br>')}</p><p><i>Created by joshda, created by Joshua Dasani</i></p></body></html>", "joshda-document.doc", "application/msword")
+    st.download_button("⬇️ Download Text (.txt)", doc, "joshda-document.txt", "text/plain")
 prompt = st.chat_input("Message joshda...")
 media_part = None
 media_label = ""
