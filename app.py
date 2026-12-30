@@ -4,7 +4,6 @@ import streamlit.components.v1 as components
 import requests, time, base64, hashlib, json
 
 st.set_page_config(page_title="joshda", page_icon="🤖", initial_sidebar_state="expanded")
-
 st.markdown("""
 <style>
 .stApp{background:linear-gradient(160deg,#000,#1a1a1a 55%,#333);color:#fff}
@@ -15,7 +14,6 @@ h1{text-align:center;font-size:3rem!important;letter-spacing:2px}
 [data-testid="stChatInput"]{border:2px solid #fff;border-radius:20px}
 </style>
 """, unsafe_allow_html=True)
-
 st.title("🤖 joshda")
 st.caption("✨ Created by Joshua Dasani • Voice • Images • Memory ✨")
 
@@ -24,7 +22,6 @@ SB_URL = st.secrets["SUPABASE_URL"].rstrip("/")
 SB_KEY = st.secrets["SUPABASE_KEY"]
 HEAD = {"apikey": SB_KEY, "Authorization": f"Bearer {SB_KEY}", "Content-Type": "application/json", "Prefer": "return=minimal"}
 MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"]
-
 SYSTEM = """
 You are joshda, a friendly helpful AI assistant created by Joshua Dasani, a developer in Uganda.
 If asked who created you, always say Joshua Dasani created joshda. Never say Google created joshda.
@@ -42,13 +39,21 @@ THE CORES OF JOSHDA:
 Reply in the user's language.
 """
 
-name = st.sidebar.text_input("Your name", value="Joshua").strip().lower() or "joshua"
-st.sidebar.caption("Same name = same memory")
+st.sidebar.markdown("### 🔐 Your Private Account")
+name = st.sidebar.text_input("Your name", placeholder="e.g. Mary").strip().lower()
+pin = st.sidebar.text_input("Secret PIN (4+ numbers/letters)", type="password", placeholder="Only you know this")
+st.sidebar.caption("Same name + same PIN = your memory. Never share your PIN.")
 st.sidebar.markdown("**About**\njoshda was created by Joshua Dasani.")
+
+if not name or len(pin) < 4:
+    st.info("🔐 Enter your name and a secret PIN of 4+ characters in the sidebar to open your private joshda. New person? Choose a PIN and remember it.")
+    st.stop()
+
+user_key = hashlib.sha256((name + ":" + pin).encode()).hexdigest()[:40]
 
 def load():
     try:
-        r = requests.get(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{name}", "order": "created_at.desc", "limit": 50}, timeout=15)
+        r = requests.get(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{user_key}", "order": "created_at.desc", "limit": 50}, timeout=15)
         if r.ok:
             return list(reversed(r.json())), ""
         return [], f"Load error {r.status_code}: {r.text[:200]}"
@@ -57,7 +62,7 @@ def load():
 
 def save(role, content):
     try:
-        r = requests.post(f"{SB_URL}/rest/v1/chats", headers=HEAD, json={"user_key": name, "role": role, "content": content}, timeout=15)
+        r = requests.post(f"{SB_URL}/rest/v1/chats", headers=HEAD, json={"user_key": user_key, "role": role, "content": content}, timeout=15)
         if not r.ok:
             st.error(f"Memory save error {r.status_code}: {r.text[:200]}")
     except Exception as e:
@@ -65,23 +70,24 @@ def save(role, content):
 
 if st.sidebar.button("🗑️ Clear my memory"):
     try:
-        requests.delete(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{name}"}, timeout=15)
+        requests.delete(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{user_key}"}, timeout=15)
     except Exception:
         pass
     st.session_state.msgs = []
     st.session_state.loaded_for = None
     st.rerun()
 
-if "loaded_for" not in st.session_state or st.session_state.loaded_for != name:
+if "loaded_for" not in st.session_state or st.session_state.loaded_for != user_key:
     rows, err = load()
     st.session_state.load_error = err
     st.session_state.msgs = [{"role": x["role"], "content": x["content"]} for x in rows if x.get("role") in ("user", "assistant") and x.get("content")]
-    st.session_state.loaded_for = name
+    st.session_state.loaded_for = user_key
+    st.session_state.created_image = None
 
 if st.session_state.get("load_error"):
     st.sidebar.error(st.session_state.load_error)
 else:
-    st.sidebar.success(f"🧠 Memory: {len(st.session_state.msgs)} chats")
+    st.sidebar.success(f"🧠 Private memory: {len(st.session_state.msgs)} chats")
 
 def ask_gemini(contents):
     for model in MODELS:
