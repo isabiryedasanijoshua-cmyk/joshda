@@ -146,6 +146,23 @@ def make_image(text):
             err = str(e)
     return None, err
 
+def make_image(text):
+    import urllib.parse, random, io
+    sizes = {"3:4": (768, 1024), "1:1": (1024, 1024), "9:16": (576, 1024), "16:9": (1024, 576), "4:3": (1024, 768)}
+    w, h = sizes.get(shape, (768, 1024))
+    url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(text)
+    try:
+        r = requests.get(url, params={"width": w, "height": h, "seed": random.randint(1, 999999), "nologo": "true"}, headers={"User-Agent": "Mozilla/5.0"}, timeout=180)
+        if r.ok and r.headers.get("content-type", "").startswith("image"):
+            from PIL import Image
+            im = Image.open(io.BytesIO(r.content)).convert("RGB")
+            im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
+            out = io.BytesIO()
+            im.save(out, "PNG")
+            return out.getvalue(), ""
+        return None, f"Image engine busy ({r.status_code}). Wait 1 minute and try again."
+    except Exception as e:
+        return None, f"Image error: {e}. Try again."
 if st.button("✨ Create HD Design"):
     if img_prompt.strip():
         full = f"Create a high quality, sharp, printable {design} design, HD, professional, clean layout, correct readable text. {img_prompt}"
