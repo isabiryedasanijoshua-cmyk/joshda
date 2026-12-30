@@ -103,7 +103,6 @@ for m in st.session_state.msgs:
     with st.chat_message(m["role"]):
         st.write(m["content"])
 
-# 🔊 Speak last reply
 if st.session_state.msgs and st.session_state.msgs[-1]["role"] == "assistant":
     txt = json.dumps(st.session_state.msgs[-1]["content"][:900])
     components.html(f"""
@@ -116,41 +115,18 @@ audio = st.audio_input("Record your voice")
 image_file = st.file_uploader("Send an image to joshda", type=["png", "jpg", "jpeg", "webp"])
 if image_file:
     st.image(image_file, caption="Your image", width=280)
-# 🎨 HD IMAGE + DESIGN STUDIO
+
 st.markdown("### 🎨 Create HD Image / Design")
 design = st.selectbox("Design type", ["Poster", "Logo", "T-shirt design", "Business card", "Banner", "Flyer", "Sticker", "Book cover", "Photo / Picture", "Invitation card"])
 shape = st.selectbox("Shape", ["3:4", "1:1", "9:16", "16:9", "4:3"])
-img_prompt = st.text_input("Describe your design", placeholder="e.g. black and white poster for Joshua barber shop, bold text JOSHUA CUTS")
-
-def make_image(text):
-    models = ["gemini-3.1-flash-image", "gemini-2.5-flash-image", "gemini-3-pro-image"]
-    err = ""
-    for model in models:
-        try:
-            body = {
-                "contents": [{"role": "user", "parts": [{"text": text}]}],
-                "generationConfig": {"responseModalities": ["TEXT", "IMAGE"], "imageConfig": {"aspectRatio": shape, "imageSize": "2K"}}
-            }
-            if model == "gemini-2.5-flash-image":
-                body["generationConfig"]["imageConfig"] = {"aspectRatio": shape}
-            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": GEMINI, "Content-Type": "application/json"}, json=body, timeout=120)
-            if r.ok:
-                for part in r.json()["candidates"][0]["content"]["parts"]:
-                    if "inlineData" in part:
-                        return base64.b64decode(part["inlineData"]["data"]), ""
-                err = "No image returned"
-            else:
-                err = f"{model} error {r.status_code}: {r.text[:250]}"
-        except Exception as e:
-            err = str(e)
-    return None, err
+img_prompt = st.text_input("Describe your design", placeholder="e.g. orange robot king, blue background, no text")
 
 def make_image(text):
     import urllib.parse, random, io
     sizes = {"3:4": (768, 1024), "1:1": (1024, 1024), "9:16": (576, 1024), "16:9": (1024, 576), "4:3": (1024, 768)}
     w, h = sizes.get(shape, (768, 1024))
-    url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(text)
+    clean = "Flat full-bleed design filling whole image edge to edge, no frame, no mockup, no wall, " + text
+    url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(clean)
     try:
         r = requests.get(url, params={"width": w, "height": h, "seed": random.randint(1, 999999), "nologo": "true"}, headers={"User-Agent": "Mozilla/5.0"}, timeout=180)
         if r.ok and r.headers.get("content-type", "").startswith("image"):
@@ -163,9 +139,10 @@ def make_image(text):
         return None, f"Image engine busy ({r.status_code}). Wait 1 minute and try again."
     except Exception as e:
         return None, f"Image error: {e}. Try again."
+
 if st.button("✨ Create HD Design"):
     if img_prompt.strip():
-        full = f"Create a high quality, sharp, printable {design} design, HD, professional, clean layout, correct readable text. {img_prompt}"
+        full = f"High quality sharp printable {design}, professional, clean layout. {img_prompt}"
         with st.spinner("🎨 joshda is designing in HD..."):
             img_bytes, err = make_image(full)
         if img_bytes:
@@ -190,17 +167,16 @@ if st.session_state.get("created_image"):
     except Exception:
         pass
 
-# 📄 DOCUMENTS from last joshda reply
 if st.session_state.msgs and st.session_state.msgs[-1]["role"] == "assistant":
     doc = st.session_state.msgs[-1]["content"]
     st.markdown("### 📄 Make Document")
     st.download_button("⬇️ Download Document (.doc)", f"<html><body><h1>joshda Document</h1><p>{doc.replace(chr(10), '<br>')}</p><p><i>Created by joshda, created by Joshua Dasani</i></p></body></html>", "joshda-document.doc", "application/msword")
     st.download_button("⬇️ Download Text (.txt)", doc, "joshda-document.txt", "text/plain")
+
 prompt = st.chat_input("Message joshda...")
 media_part = None
 media_label = ""
 
-# Voice becomes text
 if audio and not prompt:
     data = audio.getvalue()
     h = hashlib.md5(data).hexdigest()
@@ -214,7 +190,6 @@ if audio and not prompt:
         if heard:
             prompt = heard.strip()
 
-# Image send button
 if image_file and st.button("🖼️ Send image to joshda"):
     prompt = prompt or "Describe this image and tell me what you see."
     media_part = {"inlineData": {"mimeType": image_file.type, "data": base64.b64encode(image_file.getvalue()).decode()}}
