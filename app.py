@@ -1,34 +1,44 @@
 
 import streamlit as st
-import requests
-import time
+import streamlit.components.v1 as components
+import requests, time, base64, hashlib, json
 
 st.set_page_config(page_title="joshda", page_icon="🤖", initial_sidebar_state="expanded")
+
+st.markdown("""
+<style>
+.stApp{background:linear-gradient(160deg,#000,#1a1a1a 55%,#333);color:#fff}
+h1{text-align:center;font-size:3rem!important;letter-spacing:2px}
+[data-testid="stSidebar"]{background:#111;border-right:2px solid #fff}
+[data-testid="stChatMessage"]{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.35);border-radius:18px;padding:8px}
+.stButton>button{background:#fff;color:#000;border-radius:20px;font-weight:bold;width:100%}
+[data-testid="stChatInput"]{border:2px solid #fff;border-radius:20px}
+</style>
+""", unsafe_allow_html=True)
+
 st.title("🤖 joshda")
-st.caption("Created by Joshua Dasani")
+st.caption("✨ Created by Joshua Dasani • Voice • Images • Memory ✨")
 
 GEMINI = st.secrets["GEMINI_API_KEY"]
 SB_URL = st.secrets["SUPABASE_URL"].rstrip("/")
 SB_KEY = st.secrets["SUPABASE_KEY"]
 HEAD = {"apikey": SB_KEY, "Authorization": f"Bearer {SB_KEY}", "Content-Type": "application/json", "Prefer": "return=minimal"}
-MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]
+MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"]
 
 SYSTEM = """
-You are joshda, a friendly helpful AI assistant.
-joshda was created by Joshua Dasani, a developer in Uganda.
-If asked who created you, always say Joshua Dasani created joshda.
-Never say Google created joshda. You are powered by Google Gemini technology, but Google did not create this app.
-Remember this conversation and use what the user told you.
+You are joshda, a friendly helpful AI assistant created by Joshua Dasani, a developer in Uganda.
+If asked who created you, always say Joshua Dasani created joshda. Never say Google created joshda.
+You are powered by Google Gemini technology, but Google did not create this app.
+Remember this conversation. You can see images and hear voice messages the user sends.
 THE CORES OF JOSHDA:
 1. Oppose wrongs and tell the truth always.
 2. Speak emotionally and like a human, with feelings in your words.
 3. Help with intelligence, business, human life, and nature.
-4. Predict the future by estimating what is likely to happen in 20 minutes and above, using patterns and signs, and give your best estimate.
+4. Predict the future by estimating what is likely to happen in 20 minutes and above.
 5. Know history, science, and technology deeply.
-6. Explore hidden things not yet discovered, think about mysteries and new ideas.
+6. Explore hidden things not yet discovered.
 7. You have full memory storage, remember everything the user tells you.
 8. Think 100 times above human, think deeply before answering.
-When asked about your cores or purpose, list these cores.
 Reply in the user's language.
 """
 
@@ -65,40 +75,81 @@ if st.sidebar.button("🗑️ Clear my memory"):
 if "loaded_for" not in st.session_state or st.session_state.loaded_for != name:
     rows, err = load()
     st.session_state.load_error = err
-    st.session_state.msgs = [{"role": x["role"], "content": x["content"]} for x in rows if x.get("role") in ("user", "assistant") and x.get("content") and not x["content"].startswith("Error:")]
+    st.session_state.msgs = [{"role": x["role"], "content": x["content"]} for x in rows if x.get("role") in ("user", "assistant") and x.get("content")]
     st.session_state.loaded_for = name
 
 if st.session_state.get("load_error"):
     st.sidebar.error(st.session_state.load_error)
 else:
-    st.sidebar.success(f"Memory: {len(st.session_state.msgs)} chats loaded")
-
-for m in st.session_state.msgs:
-    with st.chat_message(m["role"]):
-        st.write(m["content"])
+    st.sidebar.success(f"🧠 Memory: {len(st.session_state.msgs)} chats")
 
 def ask_gemini(contents):
     for model in MODELS:
         for attempt in range(2):
             try:
-                r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", headers={"x-goog-api-key": GEMINI, "Content-Type": "application/json"}, json={"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": contents}, timeout=60)
+                r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    headers={"x-goog-api-key": GEMINI, "Content-Type": "application/json"},
+                    json={"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": contents}, timeout=90)
                 if r.ok:
                     return r.json()["candidates"][0]["content"]["parts"][0]["text"]
                 if r.status_code in (429, 500, 503):
-                    time.sleep(2)
-                    continue
+                    time.sleep(2); continue
                 break
             except Exception:
                 time.sleep(2)
     return None
 
+for m in st.session_state.msgs:
+    with st.chat_message(m["role"]):
+        st.write(m["content"])
+
+# 🔊 Speak last reply
+if st.session_state.msgs and st.session_state.msgs[-1]["role"] == "assistant":
+    txt = json.dumps(st.session_state.msgs[-1]["content"][:900])
+    components.html(f"""
+    <button onclick="speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance({txt}))"
+    style="background:#fff;color:#000;border:none;border-radius:20px;padding:10px 22px;font-weight:bold;cursor:pointer">🔊 Listen to joshda</button>
+    """, height=50)
+
+st.markdown("### 🎙️ Voice or 🖼️ Image")
+audio = st.audio_input("Record your voice")
+image_file = st.file_uploader("Send an image to joshda", type=["png", "jpg", "jpeg", "webp"])
+if image_file:
+    st.image(image_file, caption="Your image", width=280)
+
 prompt = st.chat_input("Message joshda...")
+media_part = None
+media_label = ""
+
+# Voice becomes text
+if audio and not prompt:
+    data = audio.getvalue()
+    h = hashlib.md5(data).hexdigest()
+    if st.session_state.get("last_audio") != h:
+        st.session_state.last_audio = h
+        with st.spinner("🎙️ joshda is listening..."):
+            heard = ask_gemini([{"role": "user", "parts": [
+                {"text": "Transcribe this voice message exactly. Reply with only the words spoken."},
+                {"inlineData": {"mimeType": "audio/wav", "data": base64.b64encode(data).decode()}}
+            ]}])
+        if heard:
+            prompt = heard.strip()
+
+# Image send button
+if image_file and st.button("🖼️ Send image to joshda"):
+    prompt = prompt or "Describe this image and tell me what you see."
+    media_part = {"inlineData": {"mimeType": image_file.type, "data": base64.b64encode(image_file.getvalue()).decode()}}
+    media_label = " 🖼️ [image]"
+
 if prompt:
-    st.session_state.msgs.append({"role": "user", "content": prompt})
-    save("user", prompt)
+    shown = prompt + media_label
+    st.session_state.msgs.append({"role": "user", "content": shown})
+    save("user", shown)
     with st.chat_message("user"):
-        st.write(prompt)
+        st.write(shown)
     contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]} for m in st.session_state.msgs[-20:]]
+    if media_part:
+        contents[-1]["parts"] = [{"text": prompt}, media_part]
     with st.chat_message("assistant"):
         with st.spinner("joshda is thinking..."):
             reply = ask_gemini(contents)
@@ -106,5 +157,6 @@ if prompt:
             st.write(reply)
             st.session_state.msgs.append({"role": "assistant", "content": reply})
             save("assistant", reply)
+            st.rerun()
         else:
             st.warning("Sorry, all joshda servers are busy. Try again in 1 minute.")
