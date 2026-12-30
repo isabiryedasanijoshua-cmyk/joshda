@@ -3,7 +3,7 @@ import streamlit as st
 import requests
 import time
 
-st.set_page_config(page_title="joshda", page_icon="🤖")
+st.set_page_config(page_title="joshda", page_icon="🤖", initial_sidebar_state="expanded")
 st.title("🤖 joshda")
 st.caption("Created by Joshua Dasani")
 
@@ -38,28 +38,40 @@ st.sidebar.markdown("**About**\njoshda was created by Joshua Dasani.")
 
 def load():
     try:
-        r = requests.get(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{name}", "order": "created_at.asc", "limit": 50}, timeout=15)
-        return r.json() if r.ok else []
-    except Exception:
-        return []
+        r = requests.get(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{name}", "order": "created_at.desc", "limit": 50}, timeout=15)
+        if r.ok:
+            return list(reversed(r.json())), ""
+        return [], f"Load error {r.status_code}: {r.text[:200]}"
+    except Exception as e:
+        return [], f"Load error: {e}"
 
 def save(role, content):
     try:
-        requests.post(f"{SB_URL}/rest/v1/chats", headers=HEAD, json={"user_key": name, "role": role, "content": content}, timeout=15)
-    except Exception:
-        pass
+        r = requests.post(f"{SB_URL}/rest/v1/chats", headers=HEAD, json={"user_key": name, "role": role, "content": content}, timeout=15)
+        if not r.ok:
+            st.error(f"Memory save error {r.status_code}: {r.text[:200]}")
+    except Exception as e:
+        st.error(f"Memory save error: {e}")
 
-if st.sidebar.button("🗑️ keep memory and chatboard"):
+if st.sidebar.button("🗑️ Clear my memory"):
     try:
         requests.delete(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{name}"}, timeout=15)
     except Exception:
         pass
     st.session_state.msgs = []
+    st.session_state.loaded_for = None
     st.rerun()
 
 if "loaded_for" not in st.session_state or st.session_state.loaded_for != name:
-    st.session_state.msgs = [{"role": x["role"], "content": x["content"]} for x in load() if x.get("role") in ("user", "assistant") and x.get("content") and not x["content"].startswith("Error:")]
+    rows, err = load()
+    st.session_state.load_error = err
+    st.session_state.msgs = [{"role": x["role"], "content": x["content"]} for x in rows if x.get("role") in ("user", "assistant") and x.get("content") and not x["content"].startswith("Error:")]
     st.session_state.loaded_for = name
+
+if st.session_state.get("load_error"):
+    st.sidebar.error(st.session_state.load_error)
+else:
+    st.sidebar.success(f"Memory: {len(st.session_state.msgs)} chats loaded")
 
 for m in st.session_state.msgs:
     with st.chat_message(m["role"]):
