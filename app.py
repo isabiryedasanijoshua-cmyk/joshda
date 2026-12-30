@@ -49,7 +49,7 @@ def save(role, content):
     except Exception:
         pass
 
-if st.sidebar.button("🗑️ Clear my memory"):
+if st.sidebar.button("🗑️ keep memory and chatboard"):
     try:
         requests.delete(f"{SB_URL}/rest/v1/chats", headers=HEAD, params={"user_key": f"eq.{name}"}, timeout=15)
     except Exception:
