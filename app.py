@@ -14,7 +14,7 @@ h1{text-align:center;font-size:3rem!important;letter-spacing:2px}
 </style>
 """, unsafe_allow_html=True)
 st.title("🤖 joshda")
-st.caption("✨ Created by Joshua Dasani • Voice • Images • Memory ✨")
+st.caption("✨ Created by Joshua Dasani • Voice • Camera • Images • Memory ✨")
 GEMINI = st.secrets["GEMINI_API_KEY"]
 SB_URL = st.secrets["SUPABASE_URL"].rstrip("/")
 SB_KEY = st.secrets["SUPABASE_KEY"]
@@ -95,9 +95,10 @@ for m in st.session_state.msgs:
 if st.session_state.msgs and st.session_state.msgs[-1]["role"] == "assistant":
     txt = json.dumps(st.session_state.msgs[-1]["content"][:900])
     components.html(f"""<button onclick="speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance({txt}))" style="background:#fff;color:#000;border:none;border-radius:20px;padding:10px 22px;font-weight:bold;cursor:pointer">🔊 Listen to joshda</button>""", height=50)
-st.markdown("### 🎙️ Voice or 🖼️ Image")
+st.markdown("### 🎙️ Voice, 📸 Camera or 🖼️ Image")
 audio = st.audio_input("Record your voice")
 image_file = st.file_uploader("Send an image to joshda", type=["png", "jpg", "jpeg", "webp"])
+camera = st.camera_input("📸 Take live photo for joshda")
 if image_file: st.image(image_file, caption="Your image", width=280)
 st.markdown("### 🎨 Create HD Image / Design")
 design = st.selectbox("Design type", ["Poster", "Logo", "T-shirt design", "Business card", "Banner", "Flyer", "Sticker", "Book cover", "Photo / Picture", "Invitation card"])
@@ -117,6 +118,26 @@ def make_image(text):
             out = io.BytesIO(); im.save(out, "PNG"); return out.getvalue(), ""
         return None, f"Image engine busy ({r.status_code}). Wait 1 minute and try again."
     except Exception as e: return None, f"Image error: {e}. Try again."
+if camera:
+    cdata = camera.getvalue(); chash = hashlib.md5(cdata).hexdigest()
+    if st.session_state.get("last_camera") != chash:
+        st.session_state.last_camera = chash
+        with st.spinner("📸 joshda is seeing your photo and making HD design..."):
+            from PIL import Image, ImageEnhance, ImageFilter
+            import io
+            im = Image.open(io.BytesIO(cdata)).convert("RGB")
+            im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
+            im = ImageEnhance.Color(im).enhance(1.2); im = ImageEnhance.Sharpness(im).enhance(2.0)
+            im = im.filter(ImageFilter.UnsharpMask(radius=2, percent=150, threshold=3))
+            out = io.BytesIO(); im.save(out, "PNG"); st.session_state.camera_hd = out.getvalue()
+            seen = ask_gemini([{"role": "user", "parts": [{"text": "Describe this photo in detail, then on last line write DESIGN: followed by a short English prompt to recreate it as a beautiful HD poster design."}, {"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(cdata).decode()}}]}]) or "I see your photo."
+            st.session_state.camera_seen = seen
+            save("user", "📸 [live camera photo]"); save("assistant", seen)
+            dprompt = seen.split("DESIGN:")[-1].strip()[:400]
+            img_bytes, err = make_image(f"High quality sharp printable {design}, professional. {dprompt}")
+            if img_bytes: st.session_state.created_image = img_bytes
+if st.session_state.get("camera_seen"): st.markdown("### 📸 joshda saw your photo"); st.write(st.session_state.camera_seen)
+if st.session_state.get("camera_hd"): st.image(st.session_state.camera_hd, caption="Your photo in HD by joshda", use_container_width=True); st.download_button("⬇️ Download HD Photo PNG", st.session_state.camera_hd, "joshda-hd-photo.png", "image/png")
 if st.button("✨ Create HD Design"):
     if img_prompt.strip():
         full = f"High quality sharp printable {design}, professional, clean layout. {img_prompt}"
