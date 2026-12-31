@@ -127,7 +127,7 @@ def make_image(text):
             from PIL import Image
             im = Image.open(io.BytesIO(r.content)).convert("RGB"); im = im.crop((0, 0, im.width, int(im.height * 0.92))); im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
             out = io.BytesIO(); im.save(out, "PNG"); return out.getvalue(), ""
-                import urllib.parse as up
+        import urllib.parse as up
         kw = up.quote(text.split("of")[-1].split(",")[0].strip()[:40] or "nature")
         r2 = requests.get(f"https://loremflickr.com/{w}/{h}/{kw}", headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
         if r2.ok and r2.headers.get("content-type", "").startswith("image"):
