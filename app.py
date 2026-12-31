@@ -205,4 +205,4 @@ if prompt:
         with st.spinner("joshda is thinking..."): reply = ask_gemini(contents)
         if reply:
             st.write(reply); st.session_state.msgs.append({"role": "assistant", "content": reply}); save("assistant", reply); st.rerun()
-        else: st.warning("Sorry, all joshda servers are busy try again after 1 minute
+        else: st.warning("Sorry, all joshda servers are busy try again after 1 minute.")
