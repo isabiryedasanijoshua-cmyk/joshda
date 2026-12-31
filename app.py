@@ -169,8 +169,15 @@ if audio and not prompt:
 if image_file and st.button("🖼️ Send image to joshda"):
     prompt = prompt or "Describe this image and tell me what you see."
     media_part = {"inlineData": {"mimeType": image_file.type, "data": base64.b64encode(image_file.getvalue()).decode()}}; media_label = " 🖼️ [image]"
+if prompt and any(w in prompt.lower() for w in ["photo", "photos", "photoes", "picture", "pictures", "image", "images", "draw", "show me", "create"]):
+    with st.spinner("📸 joshda is making your HD photos..."):
+        img_bytes, err = make_image(f"Realistic HD nature photograph, sharp detail. {prompt}. Plants discussed: {st.session_state.msgs[-1]['content'][:600] if st.session_state.msgs else ''}")
+    if img_bytes:
+        st.session_state.created_image = img_bytes; save("user", prompt); save("assistant", "📸 Here is your HD photo, Joshua Dasani. Scroll up to Created design to download it in HD PNG / PDF. Ask me for another plant photo.")
+        st.session_state.msgs.append({"role": "user", "content": prompt}); st.session_state.msgs.append({"role": "assistant", "content": "📸 Here is your HD photo, Joshua Dasani. Scroll up to your HD design to download it. Ask me for another plant photo."}); st.rerun()
+    else: st.error(err); prompt = None
 if prompt:
-    shown = prompt + media_label; st.session_state.msgs.append({"role": "user", "content": shown}); save("user", shown)
+    shown = prompt + media_labelst.session_state.msgs.append({"role": "user", "content": shown}); save("user", shown)
     with st.chat_message("user"): st.write(shown)
     contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]} for m in st.session_state.msgs[-20:]]
     if media_part: contents[-1]["parts"] = [{"text": prompt}, media_part]
