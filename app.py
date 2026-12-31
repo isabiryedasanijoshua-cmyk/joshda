@@ -14,7 +14,7 @@ h1{text-align:center;font-size:3rem!important;letter-spacing:2px}
 </style>
 """, unsafe_allow_html=True)
 st.title("🤖 joshda")
-st.caption("✨ Created by Joshua Dasani • Voice • Camera • Images • Memory ✨")
+st.caption("✨ Created by Joshua Dasani • Voice • Camera • Photos • Memory ✨")
 GEMINI = st.secrets["GEMINI_API_KEY"]
 SB_URL = st.secrets["SUPABASE_URL"].rstrip("/")
 SB_KEY = st.secrets["SUPABASE_KEY"]
@@ -24,7 +24,8 @@ SYSTEM = """
 You are joshda, a friendly helpful AI assistant created by Joshua Dasani, a developer in Uganda.
 If asked who created you, always say Joshua Dasani created joshda. Never say Google created joshda.
 You are powered by Google Gemini technology, but Google did not create this app.
-Remember this conversation. You can see images and hear voice messages the user sends.
+Remember this conversation. You can see images, hear voice, speak with voice, and make separate HD photos of every subject discussed in any category.
+Never say you cannot make photos. If user asks photos, app makes them separate one by one with names.
 THE CORES OF JOSHDA:
 1. Oppose wrongs and tell the truth always.
 2. Speak emotionally and like a human, with feelings in your words.
@@ -40,6 +41,7 @@ st.sidebar.markdown("### 🔐 Your Private Account")
 name = st.sidebar.text_input("Your name", placeholder="e.g. Dasani").strip().lower()
 pin = st.sidebar.text_input("Secret PIN (4+ numbers/letters)", type="password", placeholder="Only you know this")
 st.sidebar.caption("Same name + same PIN = your memory. Never share your PIN.")
+voice_on = st.sidebar.toggle("🔊 joshda voice replies", value=True)
 st.sidebar.markdown("**About**\njoshda was created by Joshua Dasani.")
 if not name or len(pin) < 4:
     st.info("🔐 Enter your name and a secret PIN of 4+ characters in the sidebar to open your private joshda. New person? Choose a PIN and remember it.")
@@ -77,7 +79,7 @@ if st.sidebar.button("🗑️ Clear my memory"):
 if "loaded_for" not in st.session_state or st.session_state.loaded_for != user_key:
     rows, err = load(); st.session_state.load_error = err
     st.session_state.msgs = [{"role": x["role"], "content": x["content"]} for x in rows if x.get("role") in ("user", "assistant") and x.get("content")]
-    st.session_state.loaded_for = user_key; st.session_state.created_image = None
+    st.session_state.loaded_for = user_key; st.session_state.created_image = None; st.session_state.created_images = []
 if st.session_state.get("load_error"): st.sidebar.error(st.session_state.load_error)
 else: st.sidebar.success(f"🧠 Private memory: {len(st.session_state.msgs)} chats")
 def ask_gemini(contents):
@@ -93,8 +95,17 @@ def ask_gemini(contents):
 for m in st.session_state.msgs:
     with st.chat_message(m["role"]): st.write(m["content"])
 if st.session_state.msgs and st.session_state.msgs[-1]["role"] == "assistant":
-    txt = json.dumps(st.session_state.msgs[-1]["content"][:900])
-    components.html(f"""<button onclick="speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance({txt}))" style="background:#fff;color:#000;border:none;border-radius:20px;padding:10px 22px;font-weight:bold;cursor:pointer">🔊 Listen to joshda</button>""", height=50)
+    last = st.session_state.msgs[-1]["content"]; txt = json.dumps(last[:900]); h = hashlib.md5(last.encode()).hexdigest(); auto = ""
+    if voice_on and st.session_state.get("last_spoken") != h:
+        st.session_state.last_spoken = h; auto = f"speakJoshda({txt});"
+    components.html(f"""
+    <button onclick="speakJoshda({txt})" style="background:#fff;color:#000;border:none;border-radius:20px;padding:10px 22px;font-weight:bold;cursor:pointer">🔊 Listen to joshda</button>
+    <button onclick="speechSynthesis.cancel()" style="background:#000;color:#fff;border:2px solid #fff;border-radius:20px;padding:10px 22px;font-weight:bold;cursor:pointer">⏹️ Stop voice</button>
+    <script>
+    function speakJoshda(t){{ speechSynthesis.cancel(); let u = new SpeechSynthesisUtterance(t); let vs = speechSynthesis.getVoices(); u.voice = vs.find(v => v.lang.startsWith('en-UG')) || vs.find(v => v.lang.startsWith('en-GB')) || vs.find(v => v.lang.startsWith('en')) || vs[0]; u.rate = 0.95; u.pitch = 1.05; speechSynthesis.speak(u); }}
+    speechSynthesis.getVoices(); {auto}
+    </script>
+    """, height=55)
 st.markdown("### 🎙️ Voice, 📸 Camera or 🖼️ Image")
 audio = st.audio_input("Record your voice")
 image_file = st.file_uploader("Send an image to joshda", type=["png", "jpg", "jpeg", "webp"])
@@ -114,7 +125,7 @@ def make_image(text):
         r = requests.get(url, params={"width": w, "height": h, "seed": random.randint(1, 999999), "nologo": "true"}, headers={"User-Agent": "Mozilla/5.0"}, timeout=180)
         if r.ok and r.headers.get("content-type", "").startswith("image"):
             from PIL import Image
-            im = Image.open(io.BytesIO(r.content)).convert("RGB"); im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
+            im = Image.open(io.BytesIO(r.content)).convert("RGB"); im = im.crop((0, 0, im.width, int(im.height * 0.92))); im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
             out = io.BytesIO(); im.save(out, "PNG"); return out.getvalue(), ""
         return None, f"Image engine busy ({r.status_code}). Wait 1 minute and try again."
     except Exception as e: return None, f"Image error: {e}. Try again."
@@ -125,14 +136,11 @@ if camera:
         with st.spinner("📸 joshda is seeing your photo and making HD design..."):
             from PIL import Image, ImageEnhance, ImageFilter
             import io
-            im = Image.open(io.BytesIO(cdata)).convert("RGB")
-            im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
-            im = ImageEnhance.Color(im).enhance(1.2); im = ImageEnhance.Sharpness(im).enhance(2.0)
-            im = im.filter(ImageFilter.UnsharpMask(radius=2, percent=150, threshold=3))
+            im = Image.open(io.BytesIO(cdata)).convert("RGB"); im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
+            im = ImageEnhance.Color(im).enhance(1.2); im = ImageEnhance.Sharpness(im).enhance(2.0); im = im.filter(ImageFilter.UnsharpMask(radius=2, percent=150, threshold=3))
             out = io.BytesIO(); im.save(out, "PNG"); st.session_state.camera_hd = out.getvalue()
             seen = ask_gemini([{"role": "user", "parts": [{"text": "Describe this photo in detail, then on last line write DESIGN: followed by a short English prompt to recreate it as a beautiful HD poster design."}, {"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(cdata).decode()}}]}]) or "I see your photo."
-            st.session_state.camera_seen = seen
-            save("user", "📸 [live camera photo]"); save("assistant", seen)
+            st.session_state.camera_seen = seen; save("user", "📸 [live camera photo]"); save("assistant", seen)
             dprompt = seen.split("DESIGN:")[-1].strip()[:400]
             img_bytes, err = make_image(f"High quality sharp printable {design}, professional. {dprompt}")
             if img_bytes: st.session_state.created_image = img_bytes
@@ -140,8 +148,7 @@ if st.session_state.get("camera_seen"): st.markdown("### 📸 joshda saw your ph
 if st.session_state.get("camera_hd"): st.image(st.session_state.camera_hd, caption="Your photo in HD by joshda", use_container_width=True); st.download_button("⬇️ Download HD Photo PNG", st.session_state.camera_hd, "joshda-hd-photo.png", "image/png")
 if st.button("✨ Create HD Design"):
     if img_prompt.strip():
-        full = f"High quality sharp printable {design}, professional, clean layout. {img_prompt}"
-        with st.spinner("🎨 joshda is designing in HD..."): img_bytes, err = make_image(full)
+        with st.spinner("🎨 joshda is designing in HD..."): img_bytes, err = make_image(f"High quality sharp printable {design}, professional, clean layout. {img_prompt}")
         if img_bytes:
             st.session_state.created_image = img_bytes; save("user", f"Create {design}: {img_prompt}"); save("assistant", f"I created a HD {design} design for you: {img_prompt}")
         else: st.error(err)
@@ -154,6 +161,11 @@ if st.session_state.get("created_image"):
         im = Image.open(io.BytesIO(st.session_state.created_image)).convert("RGB"); pdf = io.BytesIO(); im.save(pdf, "PDF", resolution=300.0)
         st.download_button("🖨️ Download Printable PDF", pdf.getvalue(), "joshda-design.pdf", "application/pdf")
     except Exception: pass
+if st.session_state.get("created_images"):
+    st.markdown("### 📸 Your Separate HD Photos")
+    for nm, img in st.session_state.created_images:
+        st.markdown(f"#### 📸 {nm}"); st.image(img, caption=nm, use_container_width=True)
+        st.download_button(f"⬇️ Download {nm} PNG", img, nm.lower().replace(" ", "-") + ".png", "image/png", key="dl_" + nm)
 if st.session_state.msgs and st.session_state.msgs[-1]["role"] == "assistant":
     doc = st.session_state.msgs[-1]["content"]; st.markdown("### 📄 Make Document")
     st.download_button("⬇️ Download Document (.doc)", f"<html><body><h1>joshda Document</h1><p>{doc.replace(chr(10), '<br>')}</p><p><i>Created by joshda, created by Joshua Dasani</i></p></body></html>", "joshda-document.doc", "application/msword")
@@ -170,14 +182,22 @@ if image_file and st.button("🖼️ Send image to joshda"):
     prompt = prompt or "Describe this image and tell me what you see."
     media_part = {"inlineData": {"mimeType": image_file.type, "data": base64.b64encode(image_file.getvalue()).decode()}}; media_label = " 🖼️ [image]"
 if prompt and any(w in prompt.lower() for w in ["photo", "photos", "photoes", "picture", "pictures", "image", "images", "draw", "show me", "create"]):
-    with st.spinner("📸 joshda is making your HD photos..."):
-        img_bytes, err = make_image(f"Realistic HD nature photograph, sharp detail. {prompt}. Plants discussed: {st.session_state.msgs[-1]['content'][:600] if st.session_state.msgs else ''}")
-    if img_bytes:
-        st.session_state.created_image = img_bytes; save("user", prompt); save("assistant", "📸 Here is your HD photo, Joshua Dasani. Scroll up to Created design to download it in HD PNG / PDF. Ask me for another plant photo.")
-        st.session_state.msgs.append({"role": "user", "content": prompt}); st.session_state.msgs.append({"role": "assistant", "content": "📸 Here is your HD photo, Joshua Dasani. Scroll up to your HD design to download it. Ask me for another plant photo."}); st.rerun()
-    else: st.error(err); prompt = None
+    context = st.session_state.msgs[-1]["content"][:1500] if st.session_state.msgs else ""
+    names_txt = ask_gemini([{"role": "user", "parts": [{"text": f"List every separate subject/item discussed in this text, any category: plants, animals, people, places, cars, machines, history, science, food, buildings, anything. Maximum 8, comma separated names only, no numbers, no explanation:\n{context}\nUser request: {prompt}"}]}]) or prompt
+    names = [n.strip(" -*0123456789.") for n in names_txt.replace("\n", ",").split(",") if n.strip()][:8]
+    made = []
+    for nm in names:
+        with st.spinner(f"📸 Making {nm}..."):
+            img_bytes, err = make_image(f"Realistic HD photograph of {nm} only, correct category and appearance, sharp detail, label text '{nm}' clearly at bottom")
+        if img_bytes: made.append((nm, img_bytes))
+    if made:
+        st.session_state.created_images = made; st.session_state.created_image = made[0][1]
+        save("user", prompt); save("assistant", "📸 I made separate HD photos: " + ", ".join(n for n, _ in made) + ". Scroll up, each photo has its name and download button.")
+        st.session_state.msgs.append({"role": "user", "content": prompt}); st.session_state.msgs.append({"role": "assistant", "content": "📸 I made separate HD photos: " + ", ".join(n for n, _ in made) + ". Scroll up, each has its name + download."}); st.rerun()
+    else: st.error("Image engine busy, try again in 1 minute."); prompt = None
 if prompt:
-    shown = prompt + media_labelst.session_state.msgs.append({"role": "user", "content": shown}); save("user", shown)
+    shown = prompt + media_label
+    st.session_state.msgs.append({"role": "user", "content": shown}); save("user", shown)
     with st.chat_message("user"): st.write(shown)
     contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]} for m in st.session_state.msgs[-20:]]
     if media_part: contents[-1]["parts"] = [{"text": prompt}, media_part]
@@ -185,4 +205,4 @@ if prompt:
         with st.spinner("joshda is thinking..."): reply = ask_gemini(contents)
         if reply:
             st.write(reply); st.session_state.msgs.append({"role": "assistant", "content": reply}); save("assistant", reply); st.rerun()
-        else: st.warning("Sorry, all joshda servers are busy. Try again in 1 minute.")
+        else: st.warning("Sorry, all joshda servers are busy try again after 1 minute
