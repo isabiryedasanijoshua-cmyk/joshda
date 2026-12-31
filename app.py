@@ -127,7 +127,16 @@ def make_image(text):
             from PIL import Image
             im = Image.open(io.BytesIO(r.content)).convert("RGB"); im = im.crop((0, 0, im.width, int(im.height * 0.92))); im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
             out = io.BytesIO(); im.save(out, "PNG"); return out.getvalue(), ""
-        return None, f"Image engine busy ({r.status_code}). Wait 1 minute and try again."
+                import urllib.parse as up
+        kw = up.quote(text.split("of")[-1].split(",")[0].strip()[:40] or "nature")
+        r2 = requests.get(f"https://loremflickr.com/{w}/{h}/{kw}", headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
+        if r2.ok and r2.headers.get("content-type", "").startswith("image"):
+            from PIL import Image, ImageDraw
+            im = Image.open(io.BytesIO(r2.content)).convert("RGB"); im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
+            label = text.split("of")[-1].split(",")[0].strip().title()[:30]
+            d = ImageDraw.Draw(im); d.rectangle([0, im.height - 120, im.width, im.height], fill=(0, 0, 0)); d.text((40, im.height - 85), label, fill=(255, 255, 255))
+            out = io.BytesIO(); im.save(out, "PNG"); return out.getvalue(), ""
+        return None, "Image engine busy, try again."
     except Exception as e: return None, f"Image error: {e}. Try again."
 if camera:
     cdata = camera.getvalue(); chash = hashlib.md5(cdata).hexdigest()
