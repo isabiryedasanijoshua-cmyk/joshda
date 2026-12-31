@@ -119,7 +119,7 @@ def make_image(text):
     import urllib.parse, random, io
     sizes = {"3:4": (768, 1024), "1:1": (1024, 1024), "9:16": (576, 1024), "16:9": (1024, 576), "4:3": (1024, 768)}
     w, h = sizes.get(shape, (768, 1024))
-    clean = "Flat full-bleed design filling whole image edge to edge, no frame, no mockup, no wall, " + text
+    clean = text if "photograph" in text else "Flat full-bleed design filling whole image edge to edge, no frame, no mockup, no wall, " + text
     url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(clean)
     try:
         r = requests.get(url, params={"width": w, "height": h, "seed": random.randint(1, 999999), "nologo": "true"}, headers={"User-Agent": "Mozilla/5.0"}, timeout=180)
@@ -197,9 +197,9 @@ if prompt and any(w in prompt.lower() for w in ["photo", "photos", "photoes", "p
     made = []
     for nm in names:
         with st.spinner(f"📸 Making {nm}..."):
-        desc = ask_gemini([{"role": "user", "parts": [{"text": f"Describe exactly what the plant/subject '{nm}' looks like visually: leaf shape, color, flowers, size, habitat. One short English sentence for a photo generator, no name confusion."}]}]) or nm
-        img_bytes, err = make_image(f"Realistic HD photograph of {nm}, {desc}, whole subject clearly visible, natural habitat, sharp botanical detail, no bottle, no label, no text, no people")
-        if img_bytes: made.append((nm, img_bytes))
+            desc = ask_gemini([{"role": "user", "parts": [{"text": f"Describe exactly what the plant/subject '{nm}' looks like visually: leaf shape, color, flowers, size, habitat. One short English sentence for a photo generator, no name confusion."}]}]) or nm
+            img_bytes, err = make_image(f"Realistic HD photograph of {nm}, {desc}, whole subject clearly visible, natural habitat, sharp botanical detail, no bottle, no label, no text, no people")
+            if img_bytes: made.append((nm, img_bytes))
     if made:
         st.session_state.created_images = made; st.session_state.created_image = made[0][1]
         save("user", prompt); save("assistant", "📸 I made separate HD photos: " + ", ".join(n for n, _ in made) + ". Scroll up, each photo has its name and download button.")
