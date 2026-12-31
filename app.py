@@ -197,7 +197,8 @@ if prompt and any(w in prompt.lower() for w in ["photo", "photos", "photoes", "p
     made = []
     for nm in names:
         with st.spinner(f"📸 Making {nm}..."):
-            img_bytes, err = make_image(f"Realistic HD photograph of {nm} only, correct category and appearance, sharp detail, label text '{nm}' clearly at bottom")
+        desc = ask_gemini([{"role": "user", "parts": [{"text": f"Describe exactly what the plant/subject '{nm}' looks like visually: leaf shape, color, flowers, size, habitat. One short English sentence for a photo generator, no name confusion."}]}]) or nm
+        img_bytes, err = make_image(f"Realistic HD photograph of {nm}, {desc}, whole subject clearly visible, natural habitat, sharp botanical detail, no bottle, no label, no text, no people")
         if img_bytes: made.append((nm, img_bytes))
     if made:
         st.session_state.created_images = made; st.session_state.created_image = made[0][1]
